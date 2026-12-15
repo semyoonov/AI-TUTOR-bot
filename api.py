@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import uvicorn
@@ -14,13 +15,20 @@ from memory.user_memory import (
     get_weak_task_numbers,
     format_context_for_llm,
 )
+from task_db.db_pool import init_pool, close_pool
 
 from langchain_core.prompts import PromptTemplate
 from langchain_mistralai import ChatMistralAI
 from langchain_core.output_parsers import JsonOutputParser
 from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="AI-tutor API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_pool()
+    yield
+    await close_pool()
+
+app = FastAPI(title="AI-tutor API", lifespan=lifespan)
 
 class ChatRequest(BaseModel):
     user_id : int

@@ -3,14 +3,11 @@
 
 
 #я решил возвращать список задач. каждая задача - кортеж
-from task_db.config_bd import DB_CONFIG
-import asyncpg
+from task_db.db_pool import get_pool
 
 async def get_task_from_db(tg_user_id, filters: dict, limit = 5):
-    
-    conn = None
     try:
-        conn = await asyncpg.connect(**DB_CONFIG)
+        pool = await get_pool()
 
         query = """
             SELECT id, task_number, condition, difficulty, answer
@@ -34,12 +31,10 @@ async def get_task_from_db(tg_user_id, filters: dict, limit = 5):
         query += f" ORDER BY RANDOM() LIMIT ${len(params) + 1}"
         params.append(limit)
 
-        rows = await conn.fetch(query, *params)
-        return rows
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(query, *params)
+            return rows
 
     except Exception as e:
         print(f"SQL Error: {e}")
         return []
-    finally:
-        if conn:
-            await conn.close()
